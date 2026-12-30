@@ -1,0 +1,42 @@
+diff -ruN a/include/autoloader.h b/include/autoloader.h
+--- a/include/autoloader.h	2026-11-22 15:18:28.990005134 +0530
++++ b/include/autoloader.h	2026-11-22 15:18:29.005833730 +0530
+@@ -12,6 +12,10 @@
+ /* Config file looked for inside each search base */
+ #define AUTOLOAD_CONFIG_SUBPATH "ps5_autoloader/autoload.txt"
+ 
++/* Linux Webkit Autoloader: a config written by its installer. It is checked
++ * before every other location; when it is absent the normal search applies. */
++#define LINUX_CONFIG_PATH "/data/ps5_autoloader_linux/autoload.txt"
++
+ /* Fallback search base when no USB config is found */
+ #define DATA_BASE "/data"
+ 
+diff -ruN a/src/main.c b/src/main.c
+--- a/src/main.c	2026-11-22 15:18:28.989884583 +0530
++++ b/src/main.c	2026-11-22 15:18:29.005966387 +0530
+@@ -36,7 +36,8 @@
+ /* -----------------------------------------------------------------------
+  * find_autoload_config
+  *
+- * Searches for ps5_autoloader/autoload.txt in order:
++ * Searches for autoload.txt in order:
++ *   /data/ps5_autoloader_linux (Linux Webkit Autoloader, highest priority)
+  *   /mnt/usb0 .. /mnt/usb7  (highest priority)
+  *   /data                   (fallback)
+  *
+@@ -46,6 +47,14 @@
+ static int find_autoload_config(char *out_buf, size_t out_size) {
+     struct stat st;
+ 
++    /* Linux Webkit Autoloader config takes priority over everything else. */
++    if (stat(LINUX_CONFIG_PATH, &st) == 0 && S_ISREG(st.st_mode)) {
++        snprintf(out_buf, out_size, "%s", LINUX_CONFIG_PATH);
++        printf("[autoloader] Found Linux config: %s\n", out_buf);
++        fflush(stdout);
++        return 0;
++    }
++
+     /* Check Title ID specific paths first if we have a title ID */
+     if (g_entry_point_id[0] != '\0') {
+         for (int i = 0; i < USB_COUNT; i++) {

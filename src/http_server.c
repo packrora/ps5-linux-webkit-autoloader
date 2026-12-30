@@ -17,6 +17,7 @@
 #include "app_installer.h"
 #include "webkit_cleaner.h"
 #include "simulate_corrupt.h"
+#include "linux_config.h"
 
 /* CORS is intentionally `*`: the installer page is also served from the PC
  * host (manuals.playstation.net over HTTPS), which cross-origin XHRs this
@@ -98,14 +99,55 @@ enum MHD_Result http_on_request(void *cls, struct MHD_Connection *conn,
     int cache_allowed = firmware_supported(conn);
     int entry_page = strcmp(url, ROUTE_INDEX) == 0 || strcmp(url, ROUTE_INDEX_HTML) == 0;
 
-    if (strcmp(url, ROUTE_INSTALL) == 0) {
+    if (strcmp(url, ROUTE_PAYLOADS) == 0) {
+        /* Candidate Linux loader ELFs from Payload Manager's directory. */
+        char *json = malloc(262144);
+        int len = json ? linux_cfg_list_json(json, 262144) : -1;
+        if (len < 0) {
+            free(json);
+            const char *fail = "Could not list payloads";
+            resp = MHD_create_response_from_buffer(strlen(fail), (void *)fail,
+                                                   MHD_RESPMEM_PERSISTENT);
+            MHD_add_response_header(resp, "Content-Type", "text/plain");
+            http_status = MHD_HTTP_INTERNAL_SERVER_ERROR;
+        } else {
+            resp = MHD_create_response_from_buffer((size_t)len, json, MHD_RESPMEM_MUST_FREE);
+            MHD_add_response_header(resp, "Content-Type", "application/json");
+            MHD_add_response_header(resp, "Cache-Control", "no-store");
+        }
+    } else if (strcmp(url, ROUTE_SELECT) == 0) {
+        /* Copy the chosen ELF into /data/ps5_autoloader_linux and write
+         * autoload.txt. Must succeed before /install registers the app. */
+        const char *name = MHD_lookup_connection_value(conn, MHD_GET_ARGUMENT_KIND, "name");
+        int err = linux_cfg_select(name);
+        const char *msg = "OK";
+        if (err == LINUX_CFG_OK) {
+            installer_log("[LNXWKALI] Selected %s -> " LINUX_AUTOLOAD_DIR "\n", name);
+        } else {
+            installer_log("[LNXWKALI] Selecting '%s' failed (%d)\n", name ? name : "(none)", err);
+            http_status = err == LINUX_CFG_BAD_NAME || err == LINUX_CFG_NOT_ELF ? MHD_HTTP_BAD_REQUEST :
+                          err == LINUX_CFG_NOT_FOUND ? MHD_HTTP_NOT_FOUND : MHD_HTTP_INTERNAL_SERVER_ERROR;
+            msg = err == LINUX_CFG_BAD_NAME ? "Invalid file name" :
+                  err == LINUX_CFG_NOT_FOUND ? "File not found in /data/pldmgr/payloads" :
+                  err == LINUX_CFG_NOT_ELF ? "Not an ELF file" : "Could not copy the file";
+        }
+        resp = MHD_create_response_from_buffer(strlen(msg), (void *)msg, MHD_RESPMEM_PERSISTENT);
+        MHD_add_response_header(resp, "Content-Type", "text/plain");
+    } else if (strcmp(url, ROUTE_INSTALL) == 0 && !linux_cfg_ready()) {
+        /* Never register the shortcut before a loader has been chosen. */
+        installer_log("[LNXWKALI] /install refused: no Linux loader selected yet.\n");
+        const char *fail = "No Linux loader selected";
+        resp = MHD_create_response_from_buffer(strlen(fail), (void *)fail, MHD_RESPMEM_PERSISTENT);
+        MHD_add_response_header(resp, "Content-Type", "text/plain");
+        http_status = MHD_HTTP_CONFLICT;
+    } else if (strcmp(url, ROUTE_INSTALL) == 0) {
         /* Called by the installer page once the AppCache is fully cached. The
          * homescreen app is only installed/updated now — never on startup —
          * so a shortcut is never created for a partial cache. On failure the
          * server stays up and the page tells the user to re-run the installer. */
         int err = installer_install_app_if_needed();
         if (err == 0) {
-            installer_log("[WKALI] App installed. Stopping server...\n");
+            installer_log("[LNXWKALI] App installed. Stopping server...\n");
             resp = MHD_create_response_from_buffer(strlen("OK"), (void *)"OK",
                                                    MHD_RESPMEM_PERSISTENT);
             MHD_add_response_header(resp, "Content-Type", "text/plain");
@@ -113,7 +155,7 @@ enum MHD_Result http_on_request(void *cls, struct MHD_Connection *conn,
             atomic_store(&install_completed, 1);
             atomic_store(&http_keep_running, 0);
         } else {
-            installer_log("[WKALI] App install failed (%d). Staying up.\n", err);
+            installer_log("[LNXWKALI] App install failed (%d). Staying up.\n", err);
             const char *fail = "Install failed";
             resp = MHD_create_response_from_buffer(strlen(fail), (void *)fail,
                                                    MHD_RESPMEM_PERSISTENT);
@@ -121,7 +163,7 @@ enum MHD_Result http_on_request(void *cls, struct MHD_Connection *conn,
             http_status = MHD_HTTP_INTERNAL_SERVER_ERROR;
         }
     } else if (strcmp(url, ROUTE_EXIT) == 0) {
-        installer_log("[WKALI] Exit requested by client. Stopping server...\n");
+        installer_log("[LNXWKALI] Exit requested by client. Stopping server...\n");
         resp = MHD_create_response_from_buffer(2, (void *)"OK",
                                                MHD_RESPMEM_PERSISTENT);
         MHD_add_response_header(resp, "Content-Type", "text/plain");
@@ -160,7 +202,7 @@ enum MHD_Result http_on_request(void *cls, struct MHD_Connection *conn,
     } else if (strcmp(url, ROUTE_CLEAR_WEBKIT_DATA) == 0) {
         int err = installer_clear_webkit_data();
         if (err == 0) {
-            installer_log("[WKALI] WebKit data cleared successfully. Will re-launch browser.\n");
+            installer_log("[LNXWKALI] WebKit data cleared successfully. Will re-launch browser.\n");
             simulate_on_clear_success();
             resp = MHD_create_response_from_buffer(2, (void *)"OK",
                                                    MHD_RESPMEM_PERSISTENT);
@@ -168,7 +210,7 @@ enum MHD_Result http_on_request(void *cls, struct MHD_Connection *conn,
             http_status = MHD_HTTP_OK;
             atomic_store(&webkit_data_cleared, 1);
         } else {
-            installer_log("[WKALI] WebKit data clear failed.\n");
+            installer_log("[LNXWKALI] WebKit data clear failed.\n");
             const char *fail = "Clear failed";
             resp = MHD_create_response_from_buffer(strlen(fail), (void *)fail,
                                                    MHD_RESPMEM_PERSISTENT);

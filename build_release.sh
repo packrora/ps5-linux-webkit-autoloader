@@ -16,6 +16,10 @@ OUTPUT_ELF="webkit-autoloader-installer_v${BUILD_VERSION}.elf"
 HOST_PY="webkit-autoloader-host_v${BUILD_VERSION}.py"
 IMAGE_NAME="ps5-webkit-autoloader-sdk"
 
+# Patched unified autoloader (reads /data/ps5_autoloader_linux first). It needs
+# Docker itself, so it is built here rather than inside the SDK container below.
+./tools/build_autoloader.sh
+
 # Remove previous versioned release outputs before rebuilding.
 rm -f webkit-autoloader-installer_v*.elf webkit-autoloader-host_v*.py
 

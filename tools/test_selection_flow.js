@@ -9,6 +9,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
+const { pickerDocument, routeFetch } = require('./installer_mock');
 
 const FW = ['5.00', '5.02', '5.10', '5.50', '6.00', '6.72', '7.00', '7.61', '8.60', '9.00', '9.05', '9.60',
   '10.01', '11.00', '11.40', '12.00', '12.02', '12.70', '13.00', '13.60'];
@@ -42,7 +43,7 @@ function loadPage(options) {
       this.abort = () => { this.aborted = true; };
       this.getResponseHeader = () => '42';
     },
-    document: { getElementById: key => nodes[key] },
+    document: pickerDocument(nodes),
     navigator: {
       userAgent: options.fw ? 'PlayStation 5/' + options.fw : (options.ua !== undefined ? options.ua : 'Mozilla/5.0'),
       onLine: options.onLine !== undefined ? options.onLine : true,
@@ -54,11 +55,7 @@ function loadPage(options) {
     },
     location: { search: options.search || '', pathname: '/', replace: p => { target = p; } },
     confirm: () => !!options.confirm, setTimeout: () => {},
-    fetch: async (path) => {
-      requests.push(path);
-      if (path.endsWith('__complete__')) return { text: async () => options.incomplete ? 'wrong' : 'test-version' };
-      return { ok: !options.requestFails };
-    },
+    fetch: async (path) => routeFetch(options, requests, path),
     applicationCache: options.noCache ? undefined : {
       UNCACHED: 0, UPDATEREADY: 4, CACHED: 5,
       status: options.status === undefined ? 4 : options.status,
@@ -140,13 +137,18 @@ function testSelectExploit(options) {
     assert(dead.requests.includes('/exit'), 'unsupported firmware must request /exit to stop the installer daemon');
   }
 
-  // 3. Cache completion finishes the installation and requests /install.
+  // 3. Cache completion shows the picker; the shortcut is only installed after
+  // a selection (or keeping the current loader).
   for (const event of ['cached', 'noupdate', 'updateready']) {
     const page = loadPage({ fw: '11.00' });
     page.listeners[event]();
     await flush();
-    assert.deepEqual(page.requests, ['/app/test-version/__complete__', '/install'],
-      event + ': should install once the cache completes');
+    assert.deepEqual(page.requests, ['/app/test-version/__complete__', '/api/payloads'],
+      event + ': must wait for a selection before installing');
+    assert.equal(page.nodes.picker.hidden, false);
+    page.nodes.payloadList.children[0].onclick();
+    await flush();
+    assert.deepEqual(page.requests.slice(2), ['/select?name=linux.elf', '/install']);
     assert.match(page.nodes.status.textContent, /Installed/);
   }
 

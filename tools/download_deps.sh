@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Download pinned elfldr and unified-autoloader release assets for the HTML build.
+# Download the pinned elfldr release asset for the HTML build and check that the
+# locally built autoloader is present.
 # Assets and verified digest sidecars are cached under build/deps/.
 set -euo pipefail
 
@@ -10,9 +11,8 @@ ELFLDR_SUBMODULE="$ROOT/third_party/ps5-elfldr"
 ELFLDR_REPO="itsPLK/ps5-elfldr"
 ELFLDR_DEST="$ROOT/build/deps/elfldr.elf"
 
-# Bundled autoload payload
-PAYLOAD_SUBMODULE="$ROOT/third_party/ps5-unified-autoloader"
-PAYLOAD_REPO="itsPLK/ps5-unified-autoloader"
+# The autoload payload is NOT downloaded: it is the patched unified autoloader
+# built locally by tools/build_autoloader.sh (build/deps/autoload.elf).
 PAYLOAD_DEST="$ROOT/build/deps/autoload.elf"
 
 # Fetch the pinned release, verify the payload, and download it if needed.
@@ -138,14 +138,13 @@ if [ ! -e "$ELFLDR_SUBMODULE/.git" ]; then
     exit 1
 fi
 
-if [ ! -e "$PAYLOAD_SUBMODULE/.git" ]; then
-    echo "Error: ps5-unified-autoloader submodule is not initialised."
-    echo "Run: git submodule update --init"
-    exit 1
-fi
-
 ELFLDR_TAG="${ELFLDR_TAG:-$(git -C "$ELFLDR_SUBMODULE" describe --tags --always 2>/dev/null || echo v0.27-b57d0e9)}"
-PAYLOAD_TAG="${PAYLOAD_TAG:-$(git -C "$PAYLOAD_SUBMODULE" describe --tags --always 2>/dev/null || echo v0.1.6-e7093cd)}"
 
 download_release "$ELFLDR_REPO" "$ELFLDR_TAG" "$ELFLDR_DEST"
-download_release "$PAYLOAD_REPO" "$PAYLOAD_TAG" "$PAYLOAD_DEST"
+
+if [ ! -f "$PAYLOAD_DEST" ]; then
+    echo "Error: $PAYLOAD_DEST is missing." >&2
+    echo "Build the patched autoloader first: ./tools/build_autoloader.sh" >&2
+    exit 1
+fi
+echo "autoload.elf present: $PAYLOAD_DEST"

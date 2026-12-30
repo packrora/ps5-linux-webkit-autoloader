@@ -6,6 +6,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
+const { pickerDocument, routeFetch } = require('./installer_mock');
 
 function setup(file, options = {}) {
   const html = fs.readFileSync(file, 'utf8');
@@ -37,7 +38,7 @@ function setup(file, options = {}) {
       this.abort = () => { this.aborted = true; };
       this.getResponseHeader = () => '42';
     },
-    document: { getElementById: key => nodes[key] },
+    document: pickerDocument(nodes),
     navigator: {
       userAgent: options.fw ? 'PlayStation 5/' + options.fw : (options.ua !== undefined ? options.ua : 'Mozilla/5.0'),
       onLine: options.onLine !== undefined ? options.onLine : true,
@@ -52,11 +53,7 @@ function setup(file, options = {}) {
     },
     confirm: () => !!options.confirm,
     setTimeout: () => {},
-    fetch: async path => {
-      requests.push(path);
-      if (path.endsWith('__complete__')) return { text: async () => options.incomplete ? 'wrong' : 'test-version' };
-      return { ok: !options.requestFails };
-    },
+    fetch: async path => routeFetch(options, requests, path),
     applicationCache: options.noCache ? undefined : {
       // Real AppCache states. A re-run over an existing cache fires updateready
       // without necessarily leaving the cache in UPDATEREADY, and swapCache()
@@ -83,6 +80,14 @@ function setup(file, options = {}) {
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
+// Cache completes, then the first listed loader is chosen.
+async function completeAndChoose(test, event = 'cached') {
+  test.listeners[event]();
+  await flush();
+  test.nodes.payloadList.children[0].onclick();
+  await flush();
+}
+
 const runInstaller = options => setup('frontend/installer-page/index.html',
   { fw: '11.00', ...options });
 
@@ -94,8 +99,15 @@ const runInstaller = options => setup('frontend/installer-page/index.html',
       test.listeners[event]();
       test.listeners[event]();
       await flush();
-      assert.deepEqual(test.requests, ['/app/test-version/__complete__', '/install'],
-        event + ' at status ' + status + ': should install');
+      assert.deepEqual(test.requests, ['/app/test-version/__complete__', '/api/payloads'],
+        event + ' at status ' + status + ': must show the picker, not install yet');
+      assert.equal(test.nodes.picker.hidden, false);
+      assert.match(test.nodes.status.textContent, /Choose/);
+      test.nodes.payloadList.children[0].onclick();
+      test.nodes.payloadList.children[0].onclick();
+      await flush();
+      assert.deepEqual(test.requests, ['/app/test-version/__complete__', '/api/payloads',
+        '/select?name=linux.elf', '/install'], event + ' at status ' + status + ': select, then install');
       assert.equal(test.swaps(), event === 'updateready' && status === 4 ? 1 : 0,
         event + ' at status ' + status + ': unexpected number of swaps');
       assert.match(test.nodes.status.textContent, /Installed/);
@@ -110,8 +122,7 @@ const runInstaller = options => setup('frontend/installer-page/index.html',
   // Successful install clears both pending and legacy exploit keys.
   const rerun = setup('frontend/installer-page/index.html',
     { fw: '11.00', seed: { wkal_exploit: 'poops', wkal_pending: 'relapse' } });
-  rerun.listeners.cached();
-  await flush();
+  await completeAndChoose(rerun);
   assert.equal(rerun.saved.get('wkal_pending'), undefined, 'pending must be cleared');
   assert.equal(rerun.saved.get('wkal_exploit'), undefined, 'legacy exploit key must be cleared');
 
@@ -138,11 +149,61 @@ const runInstaller = options => setup('frontend/installer-page/index.html',
   assert.equal(Object.keys(desktopUnsupported.listeners).length, 0);
   assert(desktopUnsupported.requests.includes('/exit'));
 
-  // 4. Failed install reports error and offers repair.
-  const failed = runInstaller({ requestFails: true });
-  failed.listeners.cached();
+  // 4. The picker: file names are encoded, a rejected selection keeps the picker
+  // usable, and nothing is installed unless a selection succeeded.
+  const odd = runInstaller({ payloads: { dir: '/d', current: null, payloads: [{ name: 'my loader&1.elf', size: 10 }] } });
+  odd.listeners.cached();
   await flush();
-  assert.equal(failed.nodes.repair.hidden, false);
+  odd.nodes.payloadList.children[0].onclick();
+  await flush();
+  assert.equal(odd.requests[2], '/select?name=my%20loader%261.elf');
+
+  const rejected = runInstaller({ selectFails: true });
+  await completeAndChoose(rejected);
+  assert(!rejected.requests.includes('/install'), 'a failed selection must not install the app');
+  assert.match(rejected.nodes.detail.textContent, /Not an ELF/);
+  assert.equal(rejected.nodes.status.className, 'error');
+  assert.equal(rejected.nodes.picker.hidden, false, 'picker stays available after a rejection');
+  assert.equal(rejected.nodes.rescan.focused, true);
+
+  const nested = runInstaller({ payloads: { dir: '/d', current: 'v2.elf', payloads: [
+    { name: 'linux/deep/v2.elf', size: 10 }, { name: 'linux/v1.elf', size: 10 }] } });
+  nested.listeners.cached();
+  await flush();
+  assert.match(nested.nodes.payloadList.children[0].className, /current/, 'current matches by bare file name');
+  assert.doesNotMatch(nested.nodes.payloadList.children[1].className, /current/);
+  nested.nodes.payloadList.children[1].onclick();
+  await flush();
+  assert.equal(nested.requests[2], '/select?name=linux%2Fv1.elf', 'nested paths are sent encoded');
+
+  const empty = runInstaller({ payloads: { dir: '/d', current: null, payloads: [] } });
+  empty.listeners.cached();
+  await flush();
+  assert.match(empty.nodes.status.textContent, /No \.elf files/);
+  assert.match(empty.nodes.detail.textContent, /\/data\/pldmgr\/payloads/);
+  assert.equal(empty.nodes.keepCurrent.hidden, true);
+  assert(!empty.requests.includes('/install'));
+
+  const keep = runInstaller({ payloads: { dir: '/d', current: 'linux.elf', payloads: [{ name: 'linux.elf', size: 10 }] } });
+  keep.listeners.cached();
+  await flush();
+  assert.equal(keep.nodes.keepCurrent.hidden, false);
+  assert.match(keep.nodes.keepCurrent.textContent, /linux\.elf/);
+  keep.nodes.keepCurrent.onclick();
+  await flush();
+  assert.deepEqual(keep.requests.slice(2), ['/install'], 'keeping the current loader installs without /select');
+  assert.match(keep.nodes.status.textContent, /Installed/);
+
+  const scan = runInstaller({ scanFails: true });
+  scan.listeners.cached();
+  await flush();
+  assert.equal(scan.nodes.repair.hidden, true, 'a scan failure is not a cache problem');
+  assert.match(scan.nodes.status.textContent, /Could not scan/);
+
+  const badInstall = runInstaller({ installFails: true });
+  await completeAndChoose(badInstall);
+  assert.equal(badInstall.nodes.status.className, 'error');
+  assert.match(badInstall.nodes.status.textContent, /Install failed/);
 
   // 5. Progress is reported, and never claims 100% before the cache is complete.
   const meter = runInstaller();
@@ -155,21 +216,21 @@ const runInstaller = options => setup('frontend/installer-page/index.html',
   meter.listeners.progress({ loaded: 1, total: 0 });
   assert.equal(meter.nodes.progress['aria-valuenow'], undefined);
   assert.equal(meter.nodes.progress.className, 'indeterminate');
-  meter.listeners.cached();
-  await flush();
+  await completeAndChoose(meter);
   assert.equal(meter.nodes.progress['aria-valuenow'], '100');
   assert.equal(meter.nodes.progressBar.style.transform, 'scaleX(1)');
   assert.equal(meter.nodes.progress.className, 'success');
   assert.equal(meter.nodes.percent.textContent, '100%');
 
   // 6. A download that finishes but whose marker does not match is a real failure.
-  for (const options of [{ incomplete: true }, { requestFails: true }]) {
-    const test = runInstaller(options);
+  {
+    const test = runInstaller({ incomplete: true });
     test.listeners.downloading();
     test.listeners.cached();
     await flush();
     assert.equal(test.nodes.repair.hidden, false, 'a bad marker must offer repair');
-    if (options.incomplete) assert(!test.requests.includes('/install'));
+    assert(!test.requests.includes('/api/payloads'), 'no picker for an incomplete cache');
+    assert(!test.requests.includes('/install'));
   }
 
   // 7. An error during a download is corruption; one during the check is not, and
@@ -190,8 +251,7 @@ const runInstaller = options => setup('frontend/installer-page/index.html',
       const quiet = runInstaller();
       if (phase === 'after') {
         quiet.listeners.downloading();
-        quiet.listeners.cached();
-        await flush();
+        await completeAndChoose(quiet);
         assert.match(quiet.nodes.status.textContent, /Installed/);
       }
       quiet.listeners[event]();

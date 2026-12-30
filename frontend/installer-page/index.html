@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>WebKit Autoloader Installer v[[VERSION_PLACEHOLDER]] by PLK (built [[BUILD_TIME_PLACEHOLDER]])</title>
+  <title>Linux Webkit Autoloader Installer v[[VERSION_PLACEHOLDER]] (built [[BUILD_TIME_PLACEHOLDER]])</title>
   <style>
     * {
       margin: 0;
@@ -239,6 +239,34 @@
 
     #detail { white-space: pre-line; }
 
+    #picker { margin-top: 1.25rem; text-align: left; }
+    #picker[hidden], #picker [hidden] { display: none; }
+    #payloadList { max-height: 46vh; overflow-y: auto; }
+    #picker .choice {
+      display: block;
+      width: 100%;
+      margin: 0 0 0.6rem;
+      padding: 0.9rem 1rem;
+      font: inherit;
+      font-size: 1.15rem;
+      text-align: left;
+      color: #e2e8f0;
+      background: #1e293b;
+      border: 3px solid #334155;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    #picker .choice small { display: block; margin-top: 0.2rem; font-size: 0.85rem; color: #94a3b8; }
+    #picker .choice:focus,
+    #picker .choice:hover {
+      outline: none;
+      border-color: #38bdf8;
+      background: #0f2a43;
+    }
+    #picker .choice.current { border-color: #22c55e; }
+    #picker .choice[disabled] { opacity: 0.5; cursor: default; }
+    #picker .row { margin-top: 0.4rem; }
+    #picker .row .choice { display: inline-block; width: auto; margin-right: 0.6rem; font-size: 1rem; }
     #status.success { color: #22c55e; }
     #status.error { color: #ef4444; }
     #progress.success #progressBar {
@@ -281,8 +309,8 @@
 
 <body>
   <main>
-    <img class="logo" src="/logo.svg" alt="WebKit Autoloader" />
-    <h1>WebKit Autoloader Installer</h1>
+    <img class="logo" src="/logo.svg" alt="Linux Webkit Autoloader" />
+    <h1>Linux Webkit Autoloader Installer</h1>
     <p id="status">Caching content...</p>
     <p id="detail">Please wait a moment. Do not close this page yet!</p>
 
@@ -292,9 +320,17 @@
     </div>
     <div id="logContainer" hidden></div>
 
+    <section id="picker" hidden aria-labelledby="status">
+      <div id="payloadList"></div>
+      <div class="row">
+        <button type="button" id="rescan" class="choice">Rescan</button>
+        <button type="button" id="keepCurrent" class="choice" hidden>Keep current loader</button>
+      </div>
+    </section>
+
   </main>
 
-  <footer id="footer">WebKit Autoloader Installer v[[VERSION_PLACEHOLDER]] by PLK (built [[BUILD_TIME_PLACEHOLDER]])<br />This project is free and open source: github.com/itsPLK/ps5-webkit-autoloader</footer>
+  <footer id="footer">Linux Webkit Autoloader Installer v[[VERSION_PLACEHOLDER]] (built [[BUILD_TIME_PLACEHOLDER]])<br />Based on WebKit Autoloader by PLK (free and open source): github.com/itsPLK/ps5-webkit-autoloader</footer>
 
   <div id="cacheCorruptOverlay" role="dialog" aria-modal="true" aria-labelledby="repairTitle" aria-describedby="repairMessage" hidden>
     <div class="card">
@@ -397,34 +433,150 @@
     if (!repair.hidden) repair.focus();
   }
 
+  // Cache is complete: check the marker, then let the user pick the Linux loader.
+  // The homescreen shortcut is only created afterwards, from finishInstall().
   function install() {
     if (failed || cacheReady || installing) return;
     cacheReady = true;
     installing = true;
     setProgress(100);
-    status.textContent = 'Installing homescreen shortcut...';
-    detail.textContent = 'The offline cache is ready. Keep this page open.';
-    // Check the active cache before creating its homescreen shortcut.
+    status.textContent = 'Offline cache ready';
+    detail.textContent = 'Checking the cache...';
     fetch('/app/' + version + '/__complete__')
       .then(function (response) { return response.text(); })
       .then(function (marker) {
+        // A wrong marker means a genuinely partial cache, so repair is offered;
+        // a failed scan of the payload directory is not a cache problem.
         if (marker.trim() !== version) throw new Error('Cache incomplete. Run the installer again.');
-        return fetch('/install');
-      })
-      .then(function (response) {
-        if (!response.ok) throw new Error('Install failed. Run the installer again.');
-        try {
-          window.localStorage.removeItem('wkal_pending');
-          window.localStorage.removeItem('wkal_exploit');
-        } catch (error) { }
-        stopLogs();
-        status.textContent = 'Installed successfully';
-        status.className = 'success';
-        progress.className = 'success';
-        detail.textContent = 'Reboot, then open WebKit Autoloader from the homescreen. You can close this page.';
+        return loadPayloads().catch(function (error) { fail(error.message, false); });
       })
       .catch(function (error) { fail(error.message); });
   }
+
+  var picker = document.getElementById('picker');
+  var payloadList = document.getElementById('payloadList');
+  var rescan = document.getElementById('rescan');
+  var keepCurrent = document.getElementById('keepCurrent');
+  var choosing = false;
+
+  function formatSize(bytes) {
+    if (bytes >= 1048576) return (bytes / 1048576).toFixed(1) + ' MB';
+    if (bytes >= 1024) return Math.round(bytes / 1024) + ' KB';
+    return bytes + ' B';
+  }
+
+  function setChoicesDisabled(disabled) {
+    var buttons = picker.getElementsByTagName('button');
+    for (var i = 0; i < buttons.length; i++) buttons[i].disabled = disabled;
+  }
+
+  function loadPayloads() {
+    return fetch('/api/payloads').then(function (response) {
+      if (!response.ok) throw new Error('Could not scan /data/pldmgr/payloads.');
+      return response.json();
+    }).then(showPicker);
+  }
+
+  function showPicker(data) {
+    var payloads = data.payloads || [];
+    payloadList.innerHTML = '';
+    picker.hidden = false;
+    keepCurrent.hidden = !data.current;
+    if (data.current) keepCurrent.textContent = 'Keep current: ' + data.current;
+    if (!payloads.length) {
+      status.textContent = 'No .elf files found';
+      detail.textContent = 'Put your Linux loader .elf in /data/pldmgr/payloads/ (or a folder inside it, up to two levels deep) ' +
+        '(for example with Payload Manager), then choose Rescan.';
+      (keepCurrent.hidden ? rescan : keepCurrent).focus();
+      return;
+    }
+    status.textContent = 'Choose your Linux loader';
+    detail.textContent = 'Use the D-pad to highlight a file and press the confirm button.\n' +
+      'It is copied to ' + (data.dir || '/data/ps5_autoloader_linux') + '.';
+    var first = null;
+    // "current" is the bare file name in autoload.txt; entries are paths.
+    function isCurrent(item) { return item.name.split('/').pop() === data.current; }
+    payloads.forEach(function (item) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'choice' + (isCurrent(item) ? ' current' : '');
+      button.appendChild(document.createTextNode(item.name));
+      var info = document.createElement('small');
+      info.textContent = formatSize(item.size) + (isCurrent(item) ? ' - currently selected' : '');
+      button.appendChild(info);
+      button.onclick = function () { choose(item.name); };
+      payloadList.appendChild(button);
+      if (!first || isCurrent(item)) first = button;
+    });
+    first.focus();
+  }
+
+  function choose(name) {
+    if (choosing) return;
+    choosing = true;
+    setChoicesDisabled(true);
+    status.textContent = 'Copying ' + name + '...';
+    detail.textContent = 'Please wait.';
+    fetch('/select?name=' + encodeURIComponent(name)).then(function (response) {
+      if (response.ok) return finishInstall();
+      return response.text().then(function (message) { throw new Error(message || 'Selection failed.'); });
+    }).catch(function (error) {
+      choosing = false;
+      setChoicesDisabled(false);
+      status.textContent = 'Could not use ' + name;
+      status.className = 'error';
+      detail.textContent = error.message;
+      rescan.focus();
+    });
+  }
+
+  function finishInstall() {
+    status.className = '';
+    status.textContent = 'Installing homescreen shortcut...';
+    detail.textContent = 'Keep this page open.';
+    picker.hidden = true;
+    return fetch('/install').then(function (response) {
+      if (!response.ok) throw new Error('Install failed. Run the installer again.');
+      try {
+        window.localStorage.removeItem('wkal_pending');
+        window.localStorage.removeItem('wkal_exploit');
+      } catch (error) { }
+      stopLogs();
+      status.textContent = 'Installed successfully';
+      status.className = 'success';
+      progress.className = 'success';
+      detail.textContent = 'Reboot, then open Linux Webkit Autoloader from the homescreen. You can close this page.';
+    }).catch(function (error) { choosing = false; fail(error.message, false); });
+  }
+
+  rescan.onclick = function () {
+    if (choosing) return;
+    status.className = '';
+    status.textContent = 'Scanning...';
+    loadPayloads().catch(function (error) {
+      status.textContent = error.message;
+      status.className = 'error';
+    });
+  };
+  keepCurrent.onclick = function () {
+    if (choosing) return;
+    choosing = true;
+    setChoicesDisabled(true);
+    finishInstall();
+  };
+  // D-pad up/down also moves between choices where the browser sends key events.
+  document.addEventListener('keydown', function (event) {
+    var step = event.keyCode === 40 ? 1 : event.keyCode === 38 ? -1 : 0;
+    if (!step || picker.hidden) return;
+    var buttons = picker.getElementsByTagName('button');
+    for (var i = 0; i < buttons.length; i++) {
+      if (buttons[i] === document.activeElement) {
+        var next = buttons[i + step];
+        if (next && !next.hidden) { next.focus(); event.preventDefault(); }
+        return;
+      }
+    }
+  });
 
   repair.onclick = function () {
     if (!confirm('Clear WebKit browser data and retry the installation?')) return;

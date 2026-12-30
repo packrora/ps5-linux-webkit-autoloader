@@ -11,7 +11,7 @@ CFLAGS := -Os -Wall -ffunction-sections -fdata-sections -Iinclude -I$(INSTALLER_
 LDFLAGS := -Wl,--gc-sections
 LIBS := $(TARGET)/lib/libmicrohttpd.a -L$(TARGET)/lib -lpthread \
         -lSceNetCtl -lSceUserService -lSceSystemService -lSceAppInstUtil
-SRCS := src/main.c src/http_server.c $(INSTALLER_COMMON_SRCS)
+SRCS := src/main.c src/http_server.c src/linux_config.c $(INSTALLER_COMMON_SRCS)
 ELF := installer.elf
 
 # One version per make invocation, including dirty-tree builds.
@@ -37,7 +37,7 @@ ICONS := assets/icon0.png assets/icon.ico
 INSTALLER_LOGO := frontend/installer-page/logo.svg
 HOST_PAYLOAD ?= $(ELF)
 PAYLOAD_TAG ?= $(shell git -C third_party/ps5-unified-autoloader describe --tags --always 2>/dev/null || echo v0.1.6-e7093cd)
-AUTOLOAD_PAYLOAD_VIRTUAL ?= ps5-unified-autoloader-$(PAYLOAD_TAG).elf
+AUTOLOAD_PAYLOAD_VIRTUAL ?= ps5-linux-autoloader-$(PAYLOAD_TAG).elf
 HOST_PAYLOAD_VIRTUAL ?= $(if $(filter-out installer.elf,$(notdir $(HOST_PAYLOAD))),$(notdir $(HOST_PAYLOAD)),webkit-autoloader-installer_v$(BUILD_VERSION).elf)
 
 # Optional cache-repair hardware test builds; use make clean all when changing.
@@ -60,20 +60,27 @@ test:
 	node tools/test_autoload_payload.js
 	node tools/test_installer.js
 	node tools/test_selection_flow.js
+	./tools/test_linux_config.sh
 
 # Run on Linux or in the SDK container; PS5 services are stubbed.
 test-native:
 	$(PYTHON) $(LOADER)/tools/installer_common_test.py
 
 icons: $(ICONS) $(INSTALLER_LOGO)
-assets/icon0.png: assets/icon.svg tools/gen_icons.py
-	$(PYTHON) tools/gen_icons.py
+# Drop your own 512x512 PNG at assets/custom/icon0.png and it is used verbatim
+# as the homescreen icon; otherwise the icon is rendered from assets/icon.svg.
+CUSTOM_ICON := assets/custom/icon0.png
+assets/icon0.png: assets/icon.svg tools/gen_icons.py $(wildcard $(CUSTOM_ICON))
+	$(if $(wildcard $(CUSTOM_ICON)),cp $(CUSTOM_ICON) $@,$(PYTHON) tools/gen_icons.py)
+# gen_icons.py writes icon0.png as well, so keep a custom one safe.
 assets/icon.ico: assets/icon0.png
-	@test -f $@ || $(PYTHON) tools/gen_icons.py
+	@test -f $@ || { cp $< $<.keep && $(PYTHON) tools/gen_icons.py; mv $<.keep $<; }
 
 $(INSTALLER_LOGO): assets/icon.svg
 	cp $< $@
 
+# elfldr is downloaded; autoload.elf is the patched autoloader from
+# tools/build_autoloader.sh (needs Docker, so run it outside the SDK container).
 payload-deps:
 	./tools/download_deps.sh
 
