@@ -38,7 +38,7 @@ Because there is no `autoload.txt` to edit, changing your target payload is comp
 
  ## Demo
 
-![Demo](./assets/demo.mov)
+https://github.com/user-attachments/assets/406ed8c7-3df0-4ec6-9db3-a95ebb777661
 
 ## For Developers
 
