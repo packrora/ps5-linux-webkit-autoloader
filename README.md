@@ -36,6 +36,10 @@ Because there is no `autoload.txt` to edit, changing your target payload is comp
 2. When the cached page scans your Payload Manager directory (up to depth 2), choose the new payload you want to boot.
 3. Wait for the installer to update the configuration and exit, then launch the homescreen shortcut as usual.
 
+ ## Demo
+
+![Demo](./assets/demo.mov)
+
 ## For Developers
 
 This fork is based on [itsPLK/ps5-webkit-autoloader](https://github.com/itsPLK/ps5-webkit-autoloader) and [ps5-webkit-remote-loader](https://github.com/itsPLK/ps5-webkit-remote-loader).
