@@ -16,7 +16,7 @@ This fork builds on [PS5 WebKit Autoloader](https://github.com/itsPLK/ps5-webkit
 
 - **Dedicated Linux homescreen app.** Installs a standalone autoloader shortcut on the PS5 homescreen with a custom Linux icon and title (`LINX93104`).
 - **Fully offline, no third-party DNS.** After a one-time setup, the jailbreak page and exploit chain are cached directly on the console—no external server or active internet connection required.
-- **Zero-config payload selection.** During installation, the same web page displaying setup progress automatically scans your Payload Manager payload directory (`/data/pldmgr/payloads/`, up to depth 2) and lets you choose your desired payload interactively. No `autoload.txt` or manual file configuration is needed.
+- **Zero-config payload selection.** During installation, the same web page displaying setup progress automatically scans your Payload Manager payload directory (`/data/pldmgr/payloads/`, up to depth 2) and lets you choose your desired linux-loader payload interactively. No `autoload.txt` or manual file configuration is needed.
 - **Effortless payload switching.** Want to boot a different Linux image or payload later? Simply re-run the installer ELF and pick a new payload from the list.
 
 ## Setup Instructions
@@ -24,7 +24,7 @@ This fork builds on [PS5 WebKit Autoloader](https://github.com/itsPLK/ps5-webkit
 1. Ensure you are already jailbroken and have your payloads organized in Payload Manager (`/data/pldmgr/payloads/`).
 2. Send the installer ELF to your PS5 using `elfldr`, or launch it directly from **Payload Manager**.
 3. The installer opens the browser, displays progress while caching the jailbreak exploit, and scans your Payload Manager payload list (up to depth 2).
-4. Select the payload you want the autoloader to launch directly on that page.
+4. Select the linux-loader payload you want the autoloader to launch directly on that page.**You must bring your own linux-loader payload, this does not ship with one**
 5. The installer creates the dedicated **Linux Autoloader** app on your homescreen with its custom icon and exits.
 6. **Reboot once**, then launch the Linux Autoloader app from the homescreen to run the exploit and automatically load your selected payload.
 
@@ -35,6 +35,10 @@ Because there is no `autoload.txt` to edit, changing your target payload is comp
 1. Re-run the installer ELF via `elfldr` or **Payload Manager**.
 2. When the cached page scans your Payload Manager directory (up to depth 2), choose the new payload you want to boot.
 3. Wait for the installer to update the configuration and exit, then launch the homescreen shortcut as usual.
+
+ ## Demo
+
+https://github.com/user-attachments/assets/406ed8c7-3df0-4ec6-9db3-a95ebb777661
 
 ## For Developers
 
@@ -48,11 +52,18 @@ This fork is based on [itsPLK/ps5-webkit-autoloader](https://github.com/itsPLK/p
 ## Credits
 
 - **[itsPLK](https://github.com/itsPLK)** — Original [ps5-webkit-autoloader](https://github.com/itsPLK/ps5-webkit-autoloader) and [Payload Manager](https://github.com/itsPLK/ps5-payload-manager)
-- **Claude** (Anthropic) — Contributor
+- [ps5-linux-autoloader](https://github.com/Wawapun/ps5-linux-autoloader) by [Wawapun](https://github.com/Wawapun)
 - **[ufm42](https://github.com/ufm42)** — [Wobkot](https://github.com/ufm42/wobkot), the active userland, ROP, and Relapse base
 - **[soniciso1](https://github.com/soniciso1)**, **[ntfargo](https://github.com/ntfargo)** & contributors — [Relapse](https://github.com/soniciso1/relapse)
 - **[john-tornblom](https://github.com/john-tornblom)** — [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk/) and [elfldr](https://github.com/ps5-payload-dev/elfldr)
+- **Claude** (Anthropic) — Contributor
 - Everyone else contributing to the PS5 homebrew scene.
+  
+## Trademarks
+
+- Tux (the Linux mascot) was originally created by Larry Ewing (`lewing@isc.tamu.edu`) using The GIMP. Flat vector artwork sourced from Wikimedia Commons / CC0 redraw.
+- Linux® is the registered trademark of Linus Torvalds in the U.S. and other countries. This project is independent and not affiliated with or endorsed by Linus Torvalds or the Linux Foundation.
+
 
 ## Disclaimer
 
