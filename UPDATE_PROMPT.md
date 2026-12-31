@@ -33,8 +33,9 @@ A standalone PS5 installer `.elf` that:
   (the modular autoloader page), then the page calls the install flow.
 - `frontend/pointer/index.html`: stable `/app/index.html` that the tile opens; checks the
   `__complete__` marker then navigates to `/app/<version>/index.html`.
-- `payloads/autoloader.js` (exploit orchestrator: Relapse vs Poops) and `payloads/autoload.js`
-  (streams the target ELF to elfldr on port 9021). The target ELF is
+- `payloads/autoloader.js` (exploit orchestrator: Wobkot Relapse only since upstream v0.9.0) and
+  `payloads/autoload.js` (stages the target ELF with bulk `writeBytes` writes, then streams it to
+  elfldr on port 9021). The target ELF is
   `build/deps/autoload.elf` = the unified autoloader, which contains the `autoload.txt`
   logic in native C (`third_party/ps5-unified-autoloader/src/main.c`,
   `find_autoload_config()`).
@@ -60,7 +61,8 @@ Identity
   footers/manifest comment) in: `src/main.c`, `frontend/autoloader/app.js`,
   `frontend/autoloader/index.html`, `frontend/pointer/index.html`,
   `frontend/installer-page/index.html`, `tools/gen_version.py` (`--title`),
-  `tools/gen_file_registry.py` (manifest comment).
+  `tools/gen_file_registry.py` (manifest comment), and `README.md` (fork docs + custom icon;
+  Title ID `LINX93104`, firmware range 3.00–13.60, Relapse only).
 - Icon: `assets/custom/icon0.png` (512x512, mine) is copied verbatim to `assets/icon0.png`
   by the Makefile (`CUSTOM_ICON` rule; the `assets/icon.ico` rule backs up/restores icon0.png
   because `tools/gen_icons.py` would overwrite it). `assets/custom/icon0.dds` is unused.
@@ -108,6 +110,10 @@ Tests (all run by `make test`)
   `tools/test_linux_config.c` + `tools/test_linux_config.sh` (host-side C test: listing,
   depth, traversal rejection, flat copy, atomic files).
 
+Baseline as of 2026-12-31: merged upstream v0.9.1 (Wobkot Relapse only, firmware 3.00–13.60,
+elfldr v0.28.1, unified-autoloader v0.1.9 / Payload Manager v0.6.7, ELFLDR_TAG derived from
+`tag --points-at HEAD --list 'v[0-9]*'` with a `v0.28.1-8e1af35` fallback).
+
 ## 4. How to do the update (follow in order)
 
 1. `git status` must be clean (stash/commit mine if not). Show me `git remote -v`; if there
@@ -120,7 +126,7 @@ Tests (all run by `make test`)
    Expect conflicts in the files from section 3 that I edited upstream-owned code in:
    `src/http_server.c`, `src/main.c`, `frontend/installer-page/index.html`, `Makefile`,
    `tools/gen_file_registry.py`, `tools/download_deps.sh`, `build_release.sh`,
-   `include/wkali.h`, branding strings. Resolve by taking upstream's logic and
+   `include/wkali.h`, `README.md`, `tools/test_installer.js`, branding strings. Resolve by taking upstream's logic and
    re-applying my customisation from the inventory above; never just take "ours" or
    "theirs" wholesale. Take upstream's `WKAL_VERSION`.
 3. `git submodule update --init --recursive` (the merge moves the submodule pins). Confirm the
