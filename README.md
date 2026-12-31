@@ -3,7 +3,7 @@
 </p>
 <h1 align="center">PS5 Linux Autoloader</h1>
 &nbsp;
-<p align="center">Automatically loads the WebKit exploit and your selected Linux payload.<br>Supports firmwares <b>5.00&ndash;13.60</b>.</p>
+<p align="center">Automatically loads the WebKit exploit and your selected Linux payload.<br>Supports firmwares <b>3.00&ndash;13.60</b>.</p>
 
 <p align="center">
   <b>Based on:</b>
@@ -14,7 +14,7 @@
 
 This fork builds on [PS5 WebKit Autoloader](https://github.com/itsPLK/ps5-webkit-autoloader) to provide a dedicated, zero-config homescreen shortcut for booting directly into Linux (or any other payload managed by Payload Manager):
 
-- **Dedicated Linux homescreen app.** Installs a standalone autoloader shortcut on the PS5 homescreen with a custom Linux icon and title (`LNXAL0001`).
+- **Dedicated Linux homescreen app.** Installs a standalone autoloader shortcut on the PS5 homescreen with a custom Linux icon and title (`LINX93104`).
 - **Fully offline, no third-party DNS.** After a one-time setup, the jailbreak page and exploit chain are cached directly on the console—no external server or active internet connection required.
 - **Zero-config payload selection.** During installation, the same web page displaying setup progress automatically scans your Payload Manager payload directory (`/data/pldmgr/payloads/`, up to depth 2) and lets you choose your desired payload interactively. No `autoload.txt` or manual file configuration is needed.
 - **Effortless payload switching.** Want to boot a different Linux image or payload later? Simply re-run the installer ELF and pick a new payload from the list.
@@ -41,8 +41,8 @@ Because there is no `autoload.txt` to edit, changing your target payload is comp
 This fork is based on [itsPLK/ps5-webkit-autoloader](https://github.com/itsPLK/ps5-webkit-autoloader) and [ps5-webkit-remote-loader](https://github.com/itsPLK/ps5-webkit-remote-loader).
 
 - Run `tools/build_autoloader.sh` to build the custom autoloader artifacts.
-- The modular page uses remote-loader's vendored Wobkot userland with Relapse and Poops.
-- `autoloader.js` remains the first payload and owns exploit selection; `autoload.js` executes last, after the selected exploit has started `elfldr`.
+- The modular page uses remote-loader's vendored Wobkot userland with Relapse on all supported firmwares.
+- `autoloader.js` remains the first payload and owns exploit dispatch; `autoload.js` executes last, after Relapse has started `elfldr`.
 - Custom Linux branding assets are stored in `assets/custom/`.
 
 ## Credits
@@ -50,7 +50,6 @@ This fork is based on [itsPLK/ps5-webkit-autoloader](https://github.com/itsPLK/p
 - **[itsPLK](https://github.com/itsPLK)** — Original [ps5-webkit-autoloader](https://github.com/itsPLK/ps5-webkit-autoloader) and [Payload Manager](https://github.com/itsPLK/ps5-payload-manager)
 - **Claude** (Anthropic) — Contributor
 - **[ufm42](https://github.com/ufm42)** — [Wobkot](https://github.com/ufm42/wobkot), the active userland, ROP, and Relapse base
-- **[jordyidk](https://github.com/jordyidk)** & contributors — [slopkit (Poops)](https://github.com/jordyidk/slopkit)
 - **[soniciso1](https://github.com/soniciso1)**, **[ntfargo](https://github.com/ntfargo)** & contributors — [Relapse](https://github.com/soniciso1/relapse)
 - **[john-tornblom](https://github.com/john-tornblom)** — [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk/) and [elfldr](https://github.com/ps5-payload-dev/elfldr)
 - Everyone else contributing to the PS5 homebrew scene.
