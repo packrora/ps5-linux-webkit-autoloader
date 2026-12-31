@@ -24,7 +24,7 @@ This fork builds on [PS5 WebKit Autoloader](https://github.com/itsPLK/ps5-webkit
 1. Ensure you are already jailbroken and have your payloads organized in Payload Manager (`/data/pldmgr/payloads/`).
 2. Send the installer ELF to your PS5 using `elfldr`, or launch it directly from **Payload Manager**.
 3. The installer opens the browser, displays progress while caching the jailbreak exploit, and scans your Payload Manager payload list (up to depth 2).
-4. Select the payload you want the autoloader to launch directly on that page.
+4. Select the payload you want the autoloader to launch directly on that page.**You must bring your own payload, this does not ship with one**
 5. The installer creates the dedicated **Linux Autoloader** app on your homescreen with its custom icon and exits.
 6. **Reboot once**, then launch the Linux Autoloader app from the homescreen to run the exploit and automatically load your selected payload.
 
