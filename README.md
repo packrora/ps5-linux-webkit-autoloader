@@ -59,6 +59,12 @@ This fork is based on [itsPLK/ps5-webkit-autoloader](https://github.com/itsPLK/p
 - **[john-tornblom](https://github.com/john-tornblom)** — [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk/) and [elfldr](https://github.com/ps5-payload-dev/elfldr)
 - **Claude** (Anthropic) — Contributor
 - Everyone else contributing to the PS5 homebrew scene.
+  
+## Trademarks
+
+- Tux (the Linux mascot) was originally created by Larry Ewing (`lewing@isc.tamu.edu`) using The GIMP. Flat vector artwork sourced from Wikimedia Commons / CC0 redraw.
+- Linux® is the registered trademark of Linus Torvalds in the U.S. and other countries. This project is independent and not affiliated with or endorsed by Linus Torvalds or the Linux Foundation.
+
 
 ## Disclaimer
 
