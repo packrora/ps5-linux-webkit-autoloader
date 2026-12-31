@@ -52,11 +52,12 @@ This fork is based on [itsPLK/ps5-webkit-autoloader](https://github.com/itsPLK/p
 ## Credits
 
 - **[itsPLK](https://github.com/itsPLK)** — Original [ps5-webkit-autoloader](https://github.com/itsPLK/ps5-webkit-autoloader) and [Payload Manager](https://github.com/itsPLK/ps5-payload-manager)
-- **Claude** (Anthropic) — Contributor
+- [ps5-linux-autoloader](https://github.com/Wawapun/ps5-linux-autoloader) by [Wawapun](https://github.com/Wawapun)
 - **[ufm42](https://github.com/ufm42)** — [Wobkot](https://github.com/ufm42/wobkot), the active userland, ROP, and Relapse base
 - **[jordyidk](https://github.com/jordyidk)** & contributors — [slopkit (Poops)](https://github.com/jordyidk/slopkit)
 - **[soniciso1](https://github.com/soniciso1)**, **[ntfargo](https://github.com/ntfargo)** & contributors — [Relapse](https://github.com/soniciso1/relapse)
 - **[john-tornblom](https://github.com/john-tornblom)** — [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk/) and [elfldr](https://github.com/ps5-payload-dev/elfldr)
+- **Claude** (Anthropic) — Contributor
 - Everyone else contributing to the PS5 homebrew scene.
 
 ## Disclaimer
